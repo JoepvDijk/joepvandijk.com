@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Correlation Matrix Maker</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --bg:#f7f8fa; --panel:#ffffff; --ink:#2b2f33; --muted:#6b7280;
+    --line:#d8dde2; --accent:#2f9e9e;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg);color:var(--ink);font-size:14px}
+  .app{display:flex;min-height:100vh}
+  .sidebar{width:340px;min-width:340px;background:var(--panel);border-right:1px solid var(--line);
+    padding:18px;overflow-y:auto;height:100vh;position:sticky;top:0}
+  .sidebar h1{font-size:18px;margin:0 0 2px}
+  .sub{color:var(--muted);font-size:12px;margin:0 0 12px}
+  .nav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+  .navbtn{font-size:12px;text-decoration:none;padding:6px 10px;border:1px solid var(--line);
+    border-radius:7px;color:var(--ink);background:#fff;transition:.12s}
+  .navbtn:hover{background:#f0f2f4}
+  .navbtn.active{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  .section{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:14px;background:#fff}
+  .section h2{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:0 0 10px}
+  label.f{display:block;font-size:12px;color:var(--muted);margin:8px 0 3px}
+  input[type=text],input[type=number],select{width:100%;padding:7px 9px;border:1px solid var(--line);
+    border-radius:7px;font-size:13px;background:#fff;color:var(--ink)}
+  .row{display:flex;gap:8px}
+  .row>*{flex:1}
+  .check{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:13px;cursor:pointer}
+  .check input{width:16px;height:16px;cursor:pointer}
+  button{font-family:inherit;font-size:13px;border-radius:7px;border:1px solid var(--line);
+    background:#fff;color:var(--ink);padding:8px 12px;cursor:pointer;transition:.12s}
+  button:hover{background:#f0f2f4}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.primary:hover{filter:brightness(.95)}
+  .btnrow{display:flex;gap:8px;flex-wrap:wrap}
+  .colorrow{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:12px;color:var(--muted)}
+  .colorrow input[type=color]{width:40px;height:30px;padding:2px;border:1px solid var(--line);border-radius:7px;cursor:pointer}
+  input[type=range]{width:100%}
+  .filehint{font-size:11px;color:var(--muted);margin-top:6px;line-height:1.4}
+  .pill{display:inline-block;background:#eef6f6;color:#1f7a7a;border-radius:20px;padding:2px 9px;font-size:11px;margin:2px 3px 0 0}
+  /* main */
+  .main{flex:1;display:flex;flex-direction:column;align-items:flex-start;padding:28px;overflow:auto}
+  .titleIn{font-size:17px;font-weight:600;border:none;background:transparent;color:var(--ink);
+    width:100%;text-align:center;padding:4px 2px;margin-bottom:16px}
+  .titleIn:focus{outline:1px solid var(--line);border-radius:5px}
+  .board{display:flex;flex-direction:column;align-items:center;background:#fff;border:1px solid var(--line);
+    border-radius:12px;box-shadow:0 1px 3px #0000000d;padding:20px 24px}
+  .boardrow{display:flex;align-items:flex-start;gap:26px}
+  table.mtx{border-collapse:collapse}
+  table.mtx td{padding:0}
+  .rlabel{padding-right:9px;text-align:right;white-space:nowrap}
+  .rlabel input{border:none;background:transparent;text-align:right;font-size:12.5px;color:#3a3f44;width:150px;padding:2px}
+  .rlabel input:focus{outline:1px solid var(--line);border-radius:4px}
+  .rdel,.cdel{border:none;background:transparent;color:#c0563f;cursor:pointer;font-size:11px;padding:0 3px;opacity:.45}
+  .rdel:hover,.cdel:hover{opacity:1}
+  .cell{border:1px solid #fff;text-align:center;vertical-align:middle}
+  .cell input{border:none;background:transparent;text-align:center;width:100%;height:100%;font-size:12.5px;
+    color:inherit;font-weight:500;cursor:text}
+  .cell input:focus{outline:1px dashed #00000055}
+  .clabel{position:relative;vertical-align:top;text-align:center;padding:0}
+  .clabel .lblbox{position:absolute;top:6px;left:50%;transform:translateX(-50%)}
+  .clabel input{border:none;background:transparent;text-align:center;font-size:12.5px;color:#3a3f44;padding:2px}
+  .clabel input:focus{outline:1px solid var(--line);border-radius:4px}
+  .clabel.diag .lblbox{top:5px;left:50%;transform-origin:right top;transform:translateX(-100%) rotate(-45deg);white-space:nowrap}
+  .clabel.diag input{text-align:right}
+  .clabel .cdel{position:absolute;bottom:1px;left:50%;transform:translateX(-50%)}
+  /* legend */
+  .legend{display:flex;flex-direction:column;align-items:center;gap:12px;padding-top:6px}
+  .ltitle textarea{border:none;background:transparent;text-align:center;font-size:12.5px;color:#3a3f44;
+    width:140px;resize:none;overflow:hidden;font-family:inherit;line-height:1.3;padding:0;margin:0}
+  .ltitle textarea:focus{outline:1px solid var(--line);border-radius:4px}
+  .legwrap{position:relative;width:18px}
+  .leggrad{width:18px;height:180px;border:1px solid var(--line);border-radius:3px}
+  .legticks{position:absolute;left:100%;top:0;height:100%;margin-left:6px;
+    display:flex;flex-direction:column;justify-content:space-between;font-size:11px;color:var(--muted);white-space:nowrap}
+  .hint{color:var(--muted);font-size:12px;margin:14px 0 0;max-width:620px}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <h1>Correlation Matrix</h1>
+    <p class="sub">Type values into the cells — the colour follows automatically. Add stars like <code>0.56**</code> for significance.</p>
+
+    <nav class="nav">
+      <a class="navbtn" href="boxplot-maker.html">Boxplot</a>
+      <a class="navbtn" href="radar-maker.html">Radar chart</a>
+      <a class="navbtn active" href="correlation-matrix-maker.html">Correlation matrix</a>
+      <a class="navbtn" href="line-graph-maker.html">Line graph</a>
+      <a class="navbtn" href="bar-chart-maker.html">Bar chart</a>
+      <a class="navbtn" href="dual-axis-maker.html">Dual Y-axis</a>
+    </nav>
+
+    <div class="section">
+      <h2>Structure</h2>
+      <div class="btnrow">
+        <button id="addRow">+ Row</button>
+        <button id="addCol">+ Column</button>
+      </div>
+      <div class="filehint">Remove a single row or column with the small ✕ next to its label (so the matrix doesn't have to be square).</div>
+    </div>
+
+    <div class="section">
+      <h2>Colours</h2>
+      <div class="colorrow"><input type="color" id="posColor" value="#1a7a3a"> Positive (high)</div>
+      <div class="colorrow"><input type="color" id="midColor" value="#ffffff"> Middle (zero)</div>
+      <div class="colorrow"><input type="color" id="negColor" value="#b2182b"> Negative (low)</div>
+      <label class="f">Colour scale max (|value| that is fully saturated)</label>
+      <input type="number" id="scaleMax" value="1" step="0.1" min="0.1">
+    </div>
+
+    <div class="section">
+      <h2>Display</h2>
+      <label class="check"><input type="checkbox" id="showValues" checked> Show numbers in cells</label>
+      <label class="check"><input type="checkbox" id="diagLabels" checked> Diagonal column labels</label>
+      <label class="f">Show which part (correlation matrices are symmetric)</label>
+      <select id="triangle">
+        <option value="full">Full matrix</option>
+        <option value="lower">Lower triangle only</option>
+        <option value="upper">Upper triangle only</option>
+      </select>
+      <label class="f">Cell size</label>
+      <input type="range" id="cellSize" min="34" max="80" value="48">
+      <label class="f">Legend bar height</label>
+      <input type="range" id="legendHeight" min="80" max="360" value="180">
+      <label class="f">Legend title (above colour bar — press Enter for a new line)</label>
+      <textarea id="legendTitle" rows="2" style="width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:7px;font-size:13px;font-family:inherit;resize:vertical">Correlation (ρ)</textarea>
+    </div>
+
+    <div class="section">
+      <h2>Import data</h2>
+      <input type="file" id="file" accept=".xlsx,.xls,.csv">
+      <div class="filehint">Upload Excel/CSV, pick which columns become the rows and which become the columns, and a correlation is computed for every pair (with significance stars).</div>
+      <div id="impUI"></div>
+    </div>
+
+    <div class="section">
+      <h2>Export</h2>
+      <div class="btnrow">
+        <button id="dlPng" class="primary">Download PNG</button>
+        <button id="dlSvg">Download SVG</button>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="board">
+      <input class="titleIn" id="title" value="Spearman correlation matrix between spinach plant traits">
+      <div class="boardrow">
+      <div id="matrix"></div>
+      <div class="legend">
+        <div class="ltitle"><textarea id="legendTitleTop" rows="1">Correlation (ρ)</textarea></div>
+        <div class="legwrap">
+          <div class="leggrad" id="legGrad"></div>
+          <div class="legticks" id="legTicks"></div>
+        </div>
+      </div>
+      </div>
+    </div>
+    <p class="hint">Tip: click a cell and type a number from −1 to 1 (decimals with . or ,). Add <code>*</code>, <code>**</code> or <code>***</code> after it for significance, e.g. <code>0.68***</code>. Click any label to rename it.</p>
+  </main>
+</div>
+
+<script>
+"use strict";
+
+const state = {
+  title:"Spearman correlation matrix between spinach plant traits",
+  legendTitle:"Correlation (ρ)",
+  posColor:"#1a7a3a", midColor:"#ffffff", negColor:"#b2182b",
+  scaleMax:1,
+  showValues:true, diagLabels:true, cellSize:48, triangle:"full", legendHeight:180,
+  rows:["Drought robustness","Water robustness","Salt robustness","Stomata count","Mean stomata area"],
+  cols:["Drought robustness","Water robustness","Salt robustness","Stomata count","Mean stomata area"],
+  cells:[
+    ["1","0.19","0.32","0.21","-0.07"],
+    ["0.19","1","0.16","0.53**","-0.06"],
+    ["0.32","0.16","1","0.22","0.12"],
+    ["0.21","0.53**","0.22","1","-0.73***"],
+    ["-0.07","-0.06","0.12","-0.73***","1"]
+  ]
+};
+
+// ---------- helpers ----------
+function parseNum(s){
+  if(s==null) return null;
+  const m=String(s).replace(",",".").match(/-?\d*\.?\d+/);
+  return m?parseFloat(m[0]):null;
+}
+function hexToRgb(h){h=h.replace("#","");return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)];}
+function rgbToHex(r,g,b){const f=v=>("0"+Math.max(0,Math.min(255,Math.round(v))).toString(16)).slice(-2);return "#"+f(r)+f(g)+f(b);}
+function lerp(a,b,t){return a+(b-a)*t;}
+function colorFor(v){
+  if(v==null||isNaN(v)) return "#ffffff";
+  const max=Number(state.scaleMax)||1;
+  let t=Math.max(-1,Math.min(1,v/max));
+  const mid=hexToRgb(state.midColor);
+  if(t>=0){const p=hexToRgb(state.posColor);return rgbToHex(lerp(mid[0],p[0],t),lerp(mid[1],p[1],t),lerp(mid[2],p[2],t));}
+  const n=hexToRgb(state.negColor),u=-t;return rgbToHex(lerp(mid[0],n[0],u),lerp(mid[1],n[1],u),lerp(mid[2],n[2],u));
+}
+function textColor(bg){const [r,g,b]=hexToRgb(bg);const L=(0.299*r+0.587*g+0.114*b)/255;return L<0.5?"#ffffff":"#222222";}
+function cellHidden(r,c){
+  if(state.triangle==="lower") return c>r;   // hide above the diagonal
+  if(state.triangle==="upper") return c<r;   // hide below the diagonal
+  return false;
+}
+
+// ---------- render editable matrix ----------
+const matrixEl=document.getElementById("matrix");
+function render(){
+  const cs=state.cellSize;
+  matrixEl.innerHTML="";
+  const tbl=document.createElement("table"); tbl.className="mtx";
+  const tb=document.createElement("tbody");
+
+  state.rows.forEach((rname,r)=>{
+    const tr=document.createElement("tr");
+    // row label + delete
+    const th=document.createElement("td"); th.className="rlabel";
+    const li=document.createElement("input"); li.value=rname;
+    li.oninput=()=>{state.rows[r]=li.value;};
+    const rd=document.createElement("button"); rd.className="rdel"; rd.textContent="✕"; rd.title="Remove row";
+    rd.onclick=()=>{state.rows.splice(r,1);state.cells.splice(r,1);render();};
+    th.appendChild(li); th.appendChild(rd); tr.appendChild(th);
+    // cells
+    state.cols.forEach((cname,c)=>{
+      const td=document.createElement("td"); td.className="cell";
+      td.style.width=cs+"px"; td.style.height=cs+"px";
+      if(cellHidden(r,c)){ td.style.background="transparent"; td.style.border="none"; tr.appendChild(td); return; }
+      const val=parseNum(state.cells[r][c]);
+      const bg=colorFor(val); td.style.background=bg;
+      const inp=document.createElement("input");
+      inp.value=state.showValues?(state.cells[r][c]||""):"";
+      inp.style.color=textColor(bg);
+      inp.oninput=()=>{
+        state.cells[r][c]=inp.value;
+        const v=parseNum(inp.value); const nb=colorFor(v);
+        td.style.background=nb; inp.style.color=textColor(nb);
+      };
+      td.appendChild(inp); tr.appendChild(td);
+    });
+    tb.appendChild(tr);
+  });
+
+  // footer: column labels (absolutely positioned so they never stretch the columns)
+  const tf=document.createElement("tr");
+  const corner=document.createElement("td"); tf.appendChild(corner);
+  const maxColChars=Math.max(1,...state.cols.map(s=>(s||"").length));
+  const diagH=Math.round(Math.sin(Math.PI/4)*maxColChars*7)+24; // reserved space below grid
+  state.cols.forEach((cname,c)=>{
+    const td=document.createElement("td"); td.className="clabel"+(state.diagLabels?" diag":"");
+    td.style.width=cs+"px";
+    td.style.height=(state.diagLabels?diagH:38)+"px";
+    const box=document.createElement("div"); box.className="lblbox";
+    const ci=document.createElement("input"); ci.value=cname;
+    ci.style.width=state.diagLabels?(maxColChars*8+12)+"px":(cs+12)+"px";
+    ci.oninput=()=>{state.cols[c]=ci.value;};
+    box.appendChild(ci); td.appendChild(box);
+    const cd=document.createElement("button"); cd.className="cdel"; cd.textContent="✕"; cd.title="Remove column";
+    cd.onclick=()=>{state.cols.splice(c,1);state.cells.forEach(row=>row.splice(c,1));render();};
+    td.appendChild(cd);
+    tf.appendChild(td);
+  });
+  tb.appendChild(tf);
+  tbl.appendChild(tb);
+  matrixEl.appendChild(tbl);
+
+  renderLegend();
+}
+
+function renderLegend(){
+  const g=document.getElementById("legGrad");
+  g.style.height=state.legendHeight+"px";
+  g.style.background=`linear-gradient(to bottom, ${state.posColor}, ${state.midColor} 50%, ${state.negColor})`;
+  const max=Number(state.scaleMax)||1;
+  const ticks=[max, max/2, 0, -max/2, -max];
+  document.getElementById("legTicks").innerHTML=ticks.map(t=>`<span>${(+t.toFixed(2))}</span>`).join("");
+  const top=document.getElementById("legendTitleTop");
+  top.value=state.legendTitle;
+  sizeLegendTitle();
+}
+function sizeLegendTitle(){
+  const ta=document.getElementById("legendTitleTop");
+  ta.style.height="auto"; ta.style.height=ta.scrollHeight+"px";
+}
+
+// ---------- bindings ----------
+function bindText(id,key){const e=document.getElementById(id);e.addEventListener("input",()=>{state[key]=e.value;});}
+function sizeTitle(){const t=document.getElementById("title");t.size=Math.max(20,t.value.length+2);}
+document.getElementById("title").addEventListener("input",e=>{state.title=e.target.value;sizeTitle();});
+document.getElementById("legendTitle").addEventListener("input",e=>{state.legendTitle=e.target.value;renderLegend();});
+document.getElementById("legendTitleTop").addEventListener("input",e=>{state.legendTitle=e.target.value;document.getElementById("legendTitle").value=e.target.value;sizeLegendTitle();});
+
+["posColor","midColor","negColor"].forEach(id=>{
+  document.getElementById(id).addEventListener("input",e=>{state[id]=e.target.value;render();});
+});
+document.getElementById("scaleMax").addEventListener("input",e=>{state.scaleMax=Number(e.target.value)||1;render();});
+document.getElementById("showValues").addEventListener("change",e=>{state.showValues=e.target.checked;render();});
+document.getElementById("diagLabels").addEventListener("change",e=>{state.diagLabels=e.target.checked;render();});
+document.getElementById("triangle").addEventListener("change",e=>{state.triangle=e.target.value;render();});
+document.getElementById("cellSize").addEventListener("input",e=>{state.cellSize=Number(e.target.value);render();});
+document.getElementById("legendHeight").addEventListener("input",e=>{state.legendHeight=Number(e.target.value);renderLegend();});
+
+document.getElementById("addRow").onclick=()=>{
+  state.rows.push("Row "+(state.rows.length+1));
+  state.cells.push(state.cols.map(()=>""));
+  render();
+};
+document.getElementById("addCol").onclick=()=>{
+  state.cols.push("Column "+(state.cols.length+1));
+  state.cells.forEach(row=>row.push(""));
+  render();
+};
+
+// ---------- statistics ----------
+function pearson(x,y){
+  const n=x.length; if(n<2) return NaN;
+  let sx=0,sy=0,sxx=0,syy=0,sxy=0;
+  for(let i=0;i<n;i++){sx+=x[i];sy+=y[i];sxx+=x[i]*x[i];syy+=y[i]*y[i];sxy+=x[i]*y[i];}
+  const cov=sxy-sx*sy/n, vx=sxx-sx*sx/n, vy=syy-sy*sy/n;
+  if(vx<=0||vy<=0) return NaN;
+  return cov/Math.sqrt(vx*vy);
+}
+function ranks(a){
+  const idx=a.map((v,i)=>[v,i]).sort((p,q)=>p[0]-q[0]);
+  const r=new Array(a.length);
+  let i=0;
+  while(i<idx.length){
+    let j=i; while(j+1<idx.length && idx[j+1][0]===idx[i][0]) j++;
+    const avg=(i+j)/2+1;
+    for(let k=i;k<=j;k++) r[idx[k][1]]=avg;
+    i=j+1;
+  }
+  return r;
+}
+function spearman(x,y){ return pearson(ranks(x),ranks(y)); }
+
+// t-distribution two-tailed p-value via incomplete beta
+function gammln(xx){
+  const cof=[76.18009172947146,-86.50532032941677,24.01409824083091,
+    -1.231739572450155,0.1208650973866179e-2,-0.5395239384953e-5];
+  let x=xx,y=xx,tmp=x+5.5; tmp-=(x+0.5)*Math.log(tmp);
+  let ser=1.000000000190015;
+  for(let j=0;j<6;j++){y++;ser+=cof[j]/y;}
+  return -tmp+Math.log(2.5066282746310005*ser/x);
+}
+function betacf(a,b,x){
+  const FPMIN=1e-30; let qab=a+b,qap=a+1,qam=a-1,c=1,d=1-qab*x/qap;
+  if(Math.abs(d)<FPMIN)d=FPMIN; d=1/d; let h=d;
+  for(let m=1;m<=200;m++){
+    const m2=2*m;
+    let aa=m*(b-m)*x/((qam+m2)*(a+m2));
+    d=1+aa*d; if(Math.abs(d)<FPMIN)d=FPMIN;
+    c=1+aa/c; if(Math.abs(c)<FPMIN)c=FPMIN; d=1/d; h*=d*c;
+    aa=-(a+m)*(qab+m)*x/((a+m2)*(qap+m2));
+    d=1+aa*d; if(Math.abs(d)<FPMIN)d=FPMIN;
+    c=1+aa/c; if(Math.abs(c)<FPMIN)c=FPMIN; d=1/d;
+    const del=d*c; h*=del;
+    if(Math.abs(del-1)<3e-7) break;
+  }
+  return h;
+}
+function betai(a,b,x){
+  if(x<=0) return 0; if(x>=1) return 1;
+  const bt=Math.exp(gammln(a+b)-gammln(a)-gammln(b)+a*Math.log(x)+b*Math.log(1-x));
+  if(x<(a+1)/(a+b+2)) return bt*betacf(a,b,x)/a;
+  return 1-bt*betacf(b,a,1-x)/b;
+}
+function corrP(r,n){
+  if(n<3||isNaN(r)) return NaN;
+  if(Math.abs(r)>=1) return 0;
+  const df=n-2, t=r*Math.sqrt(df/(1-r*r));
+  return betai(df/2,0.5,df/(df+t*t));
+}
+function stars(p){ if(isNaN(p))return ""; if(p<0.001)return"***"; if(p<0.01)return"**"; if(p<0.05)return"*"; return""; }
+
+// ---------- import ----------
+let imp=null; // {headers, data, numCols:[{name,ci}]}
+document.getElementById("file").addEventListener("change",ev=>{
+  const f=ev.target.files[0]; if(!f) return;
+  const reader=new FileReader();
+  reader.onload=e=>{
+    const wb=XLSX.read(e.target.result,{type:"binary"});
+    const ws=wb.Sheets[wb.SheetNames[0]];
+    const rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:null});
+    if(!rows.length) return;
+    const headers=rows[0].map((h,i)=>h==null?("Col"+(i+1)):String(h));
+    const data=rows.slice(1);
+    const numCols=headers.map((name,ci)=>{
+      let cnt=0; data.forEach(r=>{const v=r[ci]; if(v!==null&&v!==""&&!isNaN(Number(v)))cnt++;});
+      return {name,ci,cnt};
+    }).filter(c=>c.cnt>=3);
+    imp={headers,data,numCols};
+    renderImpUI();
+  };
+  reader.readAsBinaryString(f);
+});
+function renderImpUI(){
+  const box=document.getElementById("impUI");
+  if(!imp||!imp.numCols.length){box.innerHTML="<div class='filehint'>No numeric columns found.</div>";return;}
+  const opts=imp.numCols.map(c=>`<label class="check"><input type="checkbox" data-ci="${c.ci}" checked> ${escapeHtml(c.name)} <span class="pill">${c.cnt}</span></label>`).join("");
+  box.innerHTML=`
+    <label class="f">Method</label>
+    <select id="method"><option value="spearman">Spearman (ranks)</option><option value="pearson">Pearson</option></select>
+    <label class="f">Row variables</label>
+    <div id="rowVars">${opts}</div>
+    <label class="f">Column variables</label>
+    <div id="colVars">${opts}</div>
+    <div class="filehint">Tip: pick the same set for both to get a normal square matrix, or different sets for a rectangular one.</div>
+    <button id="buildMtx" class="primary" style="margin-top:8px">Build matrix from data</button>`;
+  document.getElementById("buildMtx").onclick=buildFromData;
+}
+function colValues(ci){ return imp.data.map(r=>r[ci]); }
+function buildFromData(){
+  const method=document.getElementById("method").value;
+  const rowCis=[...document.querySelectorAll("#rowVars input:checked")].map(x=>+x.dataset.ci);
+  const colCis=[...document.querySelectorAll("#colVars input:checked")].map(x=>+x.dataset.ci);
+  if(!rowCis.length||!colCis.length){alert("Pick at least one row and one column variable.");return;}
+  const nameOf=ci=>imp.numCols.find(c=>c.ci===ci).name;
+  state.rows=rowCis.map(nameOf);
+  state.cols=colCis.map(nameOf);
+  const fn=method==="pearson"?pearson:spearman;
+  state.cells=rowCis.map(rc=>colCis.map(cc=>{
+    const xv=colValues(rc), yv=colValues(cc);
+    const X=[],Y=[];
+    for(let i=0;i<xv.length;i++){
+      const a=xv[i],b=yv[i];
+      if(a!==null&&a!==""&&b!==null&&b!==""&&!isNaN(Number(a))&&!isNaN(Number(b))){X.push(+a);Y.push(+b);}
+    }
+    if(X.length<3) return "";
+    const r=fn(X,Y); if(isNaN(r)) return "";
+    return r.toFixed(2)+stars(corrP(r,X.length));
+  }));
+  render();
+}
+function escapeHtml(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
+
+// ---------- export (build SVG from model) ----------
+function buildSVG(){
+  const cs=state.cellSize, ns="http://www.w3.org/2000/svg";
+  const max=Number(state.scaleMax)||1;
+  // measure label widths roughly
+  const rowLabW=Math.max(60,...state.rows.map(s=>(s||"").length*6.8))+12;
+  const maxColChars=Math.max(1,...state.cols.map(s=>(s||"").length));
+  const colLabExtent=state.diagLabels ? Math.round(Math.sin(Math.PI/4)*maxColChars*7)+22 : 28;
+  const titleH=34, topPad=18;
+  const gridW=state.cols.length*cs, gridH=state.rows.length*cs;
+  const left=rowLabW, top=titleH+topPad;
+  // legend geometry — exact same bar height as on screen
+  const lh=state.legendHeight;
+  const lx=left+gridW+44;
+  const tickLabels=[max,max/2,0,-max/2,-max].map(t=>""+(+t.toFixed(2)));
+  const maxTickChars=Math.max(...tickLabels.map(t=>t.length));
+  const legendRight=lx+18+8+maxTickChars*6.6;
+  // overall size — title is centred over the whole figure so it can never fall outside
+  const titleW=(state.title||"").length*8.6;
+  const W=Math.ceil(Math.max(legendRight+22, left+gridW+22, titleW+44));
+  const H=Math.ceil(Math.max(top+gridH+colLabExtent, top+lh)+26);
+  let s=`<svg xmlns="${ns}" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="-apple-system,Segoe UI,Roboto,Arial,sans-serif">`;
+  s+=`<rect width="${W}" height="${H}" fill="#ffffff"/>`;
+  s+=`<text x="${W/2}" y="26" text-anchor="middle" font-size="16" font-weight="600" fill="#2b2f33">${escapeHtml(state.title)}</text>`;
+  // cells
+  state.rows.forEach((rn,r)=>{
+    state.cells[r].forEach((cellTxt,c)=>{
+      if(cellHidden(r,c)) return;
+      const x=left+c*cs, y=top+r*cs;
+      const v=parseNum(cellTxt), bg=colorFor(v);
+      s+=`<rect x="${x}" y="${y}" width="${cs}" height="${cs}" fill="${bg}" stroke="#ffffff" stroke-width="1"/>`;
+      if(state.showValues && cellTxt){
+        s+=`<text x="${x+cs/2}" y="${y+cs/2+4}" text-anchor="middle" font-size="12.5" font-weight="500" fill="${textColor(bg)}">${escapeHtml(cellTxt)}</text>`;
+      }
+    });
+    // row label
+    s+=`<text x="${left-8}" y="${top+r*cs+cs/2+4}" text-anchor="end" font-size="12.5" fill="#3a3f44">${escapeHtml(rn)}</text>`;
+  });
+  // column labels
+  state.cols.forEach((cn,c)=>{
+    const x=left+c*cs+cs/2, y=top+gridH+12;
+    if(state.diagLabels){
+      s+=`<text x="${x}" y="${y}" font-size="12.5" fill="#3a3f44" transform="rotate(-45 ${x} ${y})" text-anchor="end">${escapeHtml(cn)}</text>`;
+    } else {
+      s+=`<text x="${x}" y="${y}" font-size="12" fill="#3a3f44" text-anchor="middle">${escapeHtml(cn)}</text>`;
+    }
+  });
+  // legend
+  const lyTop=top;
+  const gid="legGradSvg";
+  s+=`<defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="${state.posColor}"/>
+      <stop offset="50%" stop-color="${state.midColor}"/>
+      <stop offset="100%" stop-color="${state.negColor}"/></linearGradient></defs>`;
+  const lLines=String(state.legendTitle).split("\n");
+  const lcx=lx+9;
+  lLines.forEach((ln,i)=>{
+    const ly=lyTop-12-(lLines.length-1-i)*15;
+    s+=`<text x="${lcx}" y="${ly}" text-anchor="middle" font-size="12.5" fill="#3a3f44">${escapeHtml(ln)}</text>`;
+  });
+  s+=`<rect x="${lx}" y="${lyTop}" width="18" height="${lh}" fill="url(#${gid})" stroke="#d8dde2"/>`;
+  tickLabels.forEach((t,i)=>{
+    const yy=lyTop+(i/4)*lh;
+    s+=`<text x="${lx+24}" y="${yy+4}" font-size="11" fill="#6b7280">${t}</text>`;
+  });
+  s+=`</svg>`;
+  return s;
+}
+function dl(href,name){const a=document.createElement("a");a.href=href;a.download=name;a.click();}
+document.getElementById("dlSvg").onclick=()=>{
+  const blob=new Blob([buildSVG()],{type:"image/svg+xml"});
+  dl(URL.createObjectURL(blob),"correlation-matrix.svg");
+};
+document.getElementById("dlPng").onclick=()=>{
+  const svg=buildSVG();
+  const m=svg.match(/width="(\d+)" height="(\d+)"/);
+  const w=+m[1],h=+m[2];
+  const scale=Math.max(3, Math.ceil(1800/w));     // render the SVG itself at high resolution → crisp
+  // rasterise the SVG at full size (set its pixel dimensions, keep the viewBox)
+  const bigSvg=svg.replace(/width="\d+" height="\d+"/, `width="${w*scale}" height="${h*scale}"`);
+  const img=new Image();
+  img.onload=()=>{
+    const cv=document.createElement("canvas"); cv.width=w*scale; cv.height=h*scale;
+    const ctx=cv.getContext("2d");
+    ctx.fillStyle="#fff"; ctx.fillRect(0,0,cv.width,cv.height);
+    ctx.drawImage(img,0,0,w*scale,h*scale);
+    dl(cv.toDataURL("image/png"),"correlation-matrix.png");
+  };
+  img.src="data:image/svg+xml;base64,"+btoa(unescape(encodeURIComponent(bigSvg)));
+};
+
+// ---------- init ----------
+sizeTitle();
+render();
+</script>
+</body>
+</html>

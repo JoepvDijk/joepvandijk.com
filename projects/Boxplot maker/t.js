@@ -1,0 +1,10 @@
+const fs=require("fs");const {JSDOM}=require("jsdom");
+const html=fs.readFileSync("bar-chart-maker.html","utf8").replace(/<script src=[^>]*><\/script>/,"<script>window.XLSX={read:()=>({}),utils:{}};</script>");
+const w=new JSDOM(html,{runScripts:"dangerously",pretendToBeVisual:true}).window;const d=w.document;
+console.log("sigMode default:",d.getElementById("sigMode").value);
+d.getElementById("sigMode").value="category";d.getElementById("sigMode").dispatchEvent(new w.Event("change"));
+console.log("category sig inputs in sidebar:",d.querySelectorAll(".catrow input.sg").length);
+const letters=[...d.querySelectorAll("text")].filter(t=>t.getAttribute("font-style")==="italic").map(t=>t.textContent);
+console.log("letters drawn (category):",letters.join(","));
+d.getElementById("sigMode").value="bar";d.getElementById("sigMode").dispatchEvent(new w.Event("change"));
+console.log("per-bar sig inputs:",d.querySelectorAll(".vlist input[data-sig]").length);

@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Radar Chart Maker</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{--bg:#f7f8fa;--panel:#fff;--ink:#2b2f33;--muted:#6b7280;--line:#d8dde2;--accent:#2f9e9e}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
+  .app{display:flex;min-height:100vh}
+  .sidebar{width:340px;min-width:340px;background:var(--panel);border-right:1px solid var(--line);padding:18px;overflow-y:auto;height:100vh;position:sticky;top:0}
+  .sidebar h1{font-size:18px;margin:0 0 2px}
+  .sub{color:var(--muted);font-size:12px;margin:0 0 12px}
+  .nav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+  .navbtn{font-size:12px;text-decoration:none;padding:6px 10px;border:1px solid var(--line);border-radius:7px;color:var(--ink);background:#fff;transition:.12s}
+  .navbtn:hover{background:#f0f2f4}
+  .navbtn.active{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  .section{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:14px;background:#fff}
+  .section h2{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:0 0 10px}
+  label.f{display:block;font-size:12px;color:var(--muted);margin:8px 0 3px}
+  input[type=text],input[type=number],select{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:7px;font-size:13px;background:#fff;color:var(--ink)}
+  .row{display:flex;gap:8px}.row>*{flex:1}
+  .check{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:13px;cursor:pointer}
+  .check input{width:16px;height:16px;cursor:pointer}
+  button{font-family:inherit;font-size:13px;border-radius:7px;border:1px solid var(--line);background:#fff;color:var(--ink);padding:8px 12px;cursor:pointer;transition:.12s}
+  button:hover{background:#f0f2f4}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.primary:hover{filter:brightness(.95)}
+  button.danger{color:#c0392b;border-color:#e7c3bd}
+  button.danger:hover{background:#fbecea}
+  .btnrow{display:flex;gap:8px;flex-wrap:wrap}
+  input[type=range]{width:100%}
+  .filehint{font-size:11px;color:var(--muted);margin-top:6px;line-height:1.4}
+  .pill{display:inline-block;background:#eef6f6;color:#1f7a7a;border-radius:20px;padding:2px 9px;font-size:11px;margin:2px 3px 0 0}
+  .item{border:1px solid var(--line);border-radius:9px;padding:9px;margin-bottom:8px}
+  .item .ihead{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+  .swatch{width:18px;height:18px;border-radius:4px;border:1px solid #00000022;cursor:pointer;flex:0 0 auto;position:relative;overflow:hidden}
+  .swatch input{position:absolute;inset:-4px;width:140%;height:140%;border:0;padding:0;cursor:pointer;opacity:0}
+  .iname{flex:1}
+  .ord{flex:0 0 auto;padding:4px 7px;font-size:11px;line-height:1;color:#6b7280}
+  .vlist{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:4px}
+  .vlist div{display:flex;flex-direction:column}
+  .vlist span{font-size:10px;color:var(--muted)}
+  .vlist input{padding:4px 6px;font-size:12px}
+  .axrow{display:flex;align-items:center;gap:6px;margin-bottom:5px}
+  .axrow input{flex:1}
+  .main{flex:1;display:flex;flex-direction:column;align-items:center;padding:24px;overflow:auto}
+  .board{background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 1px 3px #0000000d;padding:10px}
+  svg{display:block;touch-action:none}
+  .hint{color:var(--muted);font-size:12px;margin:14px 0 0;max-width:560px;text-align:center}
+  .handle{cursor:grab}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <h1>Radar Chart</h1>
+    <p class="sub">Drag the points in and out along their axis, or type the values below.</p>
+
+    <nav class="nav">
+      <a class="navbtn" href="boxplot-maker.html">Boxplot</a>
+      <a class="navbtn active" href="radar-maker.html">Radar chart</a>
+      <a class="navbtn" href="correlation-matrix-maker.html">Correlation matrix</a>
+      <a class="navbtn" href="line-graph-maker.html">Line graph</a>
+      <a class="navbtn" href="bar-chart-maker.html">Bar chart</a>
+      <a class="navbtn" href="dual-axis-maker.html">Dual Y-axis</a>
+    </nav>
+
+    <div class="section">
+      <h2>Labels</h2>
+      <label class="f">Chart title</label>
+      <input type="text" id="title" value="Subject scores">
+      <label class="f">Subtitle (optional)</label>
+      <input type="text" id="subtitle" placeholder="">
+    </div>
+
+    <div class="section">
+      <h2>Scale</h2>
+      <label class="check"><input type="checkbox" id="autoMax" checked> Auto maximum</label>
+      <div class="row">
+        <div><label class="f">Min</label><input type="number" id="vmin" value="0"></div>
+        <div><label class="f">Max</label><input type="number" id="vmax" value="20"></div>
+        <div><label class="f">Rings</label><input type="number" id="rings" value="4" min="2" max="10"></div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Style</h2>
+      <label class="check"><input type="checkbox" id="showDots" checked> Show points</label>
+      <label class="check"><input type="checkbox" id="showValues"> Show value labels on points</label>
+      <label class="check"><input type="checkbox" id="showLegend" checked> Show legend</label>
+      <label class="f">Fill opacity</label>
+      <input type="range" id="fillOp" min="0" max="100" value="32">
+      <label class="f">Chart size</label>
+      <input type="range" id="size" min="120" max="240" value="175">
+    </div>
+
+    <div class="section">
+      <h2>Axes</h2>
+      <div id="axes"></div>
+      <div class="btnrow" style="margin-top:6px"><button id="addAxis">+ Add axis</button></div>
+    </div>
+
+    <div class="section">
+      <h2>Series</h2>
+      <div id="series"></div>
+      <div class="btnrow" style="margin-top:6px"><button id="addSeries">+ Add series</button></div>
+    </div>
+
+    <div class="section">
+      <h2>Import data</h2>
+      <input type="file" id="file" accept=".xlsx,.xls,.csv">
+      <div class="filehint">Pick numeric columns to use as the axes. Each category in a chosen "group by" column becomes one series (averaged), or make every row its own series.</div>
+      <div id="impUI"></div>
+    </div>
+
+    <div class="section">
+      <h2>Export</h2>
+      <div class="btnrow">
+        <button id="dlPng" class="primary">Download PNG</button>
+        <button id="dlSvg">Download SVG</button>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="board">
+      <svg id="chart" width="680" height="600" viewBox="0 0 680 600" xmlns="http://www.w3.org/2000/svg"></svg>
+    </div>
+    <p class="hint">Tip: drag any point along its spoke to change its value. Click an axis label to rename it.</p>
+  </main>
+</div>
+
+<script>
+"use strict";
+const PAL=["#4fa3ab","#c0392b","#3a8f6f","#5b8fb0","#b07cc6","#d99a3e","#7d8a99","#cf6a8b"];
+function parseRich(str){
+  const runs=[]; let i=0,bold=false,italic=false,buf="";
+  const push=()=>{if(buf){runs.push({text:buf,bold,italic});buf="";}};
+  str=String(str);
+  while(i<str.length){
+    if(str.startsWith("**",i)){push();bold=!bold;i+=2;}
+    else if(str[i]==="*"){push();italic=!italic;i++;}
+    else{buf+=str[i++];}
+  }
+  push(); return runs.length?runs:[{text:"",bold:false,italic:false}];
+}
+let cidx=0;
+function nextColor(){const c=PAL[cidx%PAL.length];cidx++;return c;}
+
+const state={
+  title:"Subject scores", subtitle:"",
+  axes:["Biology","Music","Programming","Art","Geography","English","Sport","Maths","Physics"],
+  autoMax:true, vmin:0, vmax:20, rings:4,
+  showDots:true, showValues:false, fillOp:0.32, size:175, showLegend:true,
+  series:[
+    {name:"Student 1", color:"#4fa3ab", values:[9,14,6,4,3,8,7,6,10]},
+    {name:"Student 2", color:"#4b3f72", values:[11,6,11,7,9,8,12,11,6]}
+  ]
+};
+
+const SVG=document.getElementById("chart");
+const W=680,H=600;
+const CX=W/2, CY=H/2+18;
+
+function dataMax(){
+  let m=-Infinity;
+  state.series.forEach(s=>s.values.forEach(v=>{if(v>m)m=v;}));
+  if(!isFinite(m)) m=10;
+  // nice ceil
+  const step=niceStep(m/ (state.rings||4));
+  return Math.max(step*(state.rings||4), step);
+}
+function niceStep(x){
+  if(x<=0) return 1;
+  const p=Math.pow(10,Math.floor(Math.log10(x)));
+  const f=x/p;
+  let nf=f<=1?1:f<=2?2:f<=5?5:10;
+  return nf*p;
+}
+function scaleMax(){ return state.autoMax ? dataMax() : Number(state.vmax); }
+function scaleMin(){ return Number(state.vmin)||0; }
+
+let drag=null;
+function angleOf(i,n){ return -Math.PI/2 + i*(2*Math.PI/n); }
+function R(){ return state.size; }
+function pointXY(value,i,n){
+  const mn=scaleMin(),mx=scaleMax();
+  const r=Math.max(0,Math.min(1,(value-mn)/(mx-mn)))*R();
+  const a=angleOf(i,n);
+  return [CX+r*Math.cos(a), CY+r*Math.sin(a)];
+}
+
+function render(){
+  const ns="http://www.w3.org/2000/svg";
+  while(SVG.firstChild) SVG.removeChild(SVG.firstChild);
+  function el(t,a,txt){const e=document.createElementNS(ns,t);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;SVG.appendChild(e);return e;}
+  function rtext(a,str){const e=document.createElementNS(ns,"text");for(const k in a)e.setAttribute(k,a[k]);
+    parseRich(str).forEach(r=>{const ts=document.createElementNS(ns,"tspan");ts.textContent=r.text;if(r.bold)ts.setAttribute("font-weight","700");if(r.italic)ts.setAttribute("font-style","italic");e.appendChild(ts);});
+    SVG.appendChild(e);return e;}
+  el("rect",{x:0,y:0,width:W,height:H,fill:"#ffffff"});
+
+  // title + subtitle
+  const t=rtext({x:CX,y:28,"text-anchor":"middle","font-size":17,"font-weight":600,fill:"#2b2f33"},state.title);
+  t.style.cursor="text"; t.onclick=()=>{const v=prompt("Title  (use **bold** or *italic* for emphasis):",state.title);if(v!=null){state.title=v;document.getElementById("title").value=v;render();}};
+  if(state.subtitle){
+    const st=rtext({x:CX,y:46,"text-anchor":"middle","font-size":12.5,fill:"#6b7280"},state.subtitle);
+    st.style.cursor="text"; st.onclick=()=>{const v=prompt("Subtitle  (use **bold** or *italic*):",state.subtitle);if(v!=null){state.subtitle=v;document.getElementById("subtitle").value=v;render();}};
+  }
+
+  const n=state.axes.length;
+  const mn=scaleMin(),mx=scaleMax();
+  const rings=Math.max(2,Number(state.rings)||4);
+
+  // grid rings (as polygons connecting axes)
+  for(let ring=1;ring<=rings;ring++){
+    const rr=R()*ring/rings;
+    let pts=[];
+    for(let i=0;i<n;i++){const a=angleOf(i,n);pts.push((CX+rr*Math.cos(a))+","+(CY+rr*Math.sin(a)));}
+    el("polygon",{points:pts.join(" "),fill:"none",stroke:"#e3e7ea","stroke-width":1});
+    // ring value label along the top (vertical axis at i=0)
+    const val=mn+(mx-mn)*ring/rings;
+    el("text",{x:CX+4,y:CY-rr+4,"font-size":10.5,fill:"#9aa1a8"}, +val.toFixed( (mx-mn)<10?1:0 ));
+  }
+  // value 0 label centre
+  el("text",{x:CX+4,y:CY+4,"font-size":10.5,fill:"#9aa1a8"}, +mn.toFixed((mx-mn)<10?1:0));
+
+  // spokes + axis labels
+  for(let i=0;i<n;i++){
+    const a=angleOf(i,n);
+    const ex=CX+R()*Math.cos(a), ey=CY+R()*Math.sin(a);
+    el("line",{x1:CX,y1:CY,x2:ex,y2:ey,stroke:"#e3e7ea","stroke-width":1});
+    const lx=CX+(R()+20)*Math.cos(a), ly=CY+(R()+20)*Math.sin(a);
+    const ca=Math.cos(a);
+    const anchor=ca>0.3?"start":ca<-0.3?"end":"middle";
+    const lab=rtext({x:lx,y:ly+4,"text-anchor":anchor,"font-size":12.5,fill:"#3a3f44"},state.axes[i]);
+    lab.style.cursor="text";
+    lab.onclick=()=>{const v=prompt("Axis label  (use **bold** or *italic*):",state.axes[i]);if(v!=null){state.axes[i]=v;render();buildAxes();}};
+  }
+
+  // series polygons
+  state.series.forEach((s,si)=>{
+    const pts=[];
+    for(let i=0;i<n;i++){ const [x,y]=pointXY(s.values[i]??0,i,n); pts.push(x+","+y); }
+    el("polygon",{points:pts.join(" "),fill:s.color,"fill-opacity":state.fillOp,stroke:s.color,"stroke-width":2,"stroke-linejoin":"round"});
+  });
+  // points + drag handles (draw on top of all polygons)
+  state.series.forEach((s,si)=>{
+    for(let i=0;i<n;i++){
+      const [x,y]=pointXY(s.values[i]??0,i,n);
+      if(state.showDots) el("circle",{cx:x,cy:y,r:3.5,fill:s.color});
+      if(state.showValues) el("text",{x:x,y:y-7,"text-anchor":"middle","font-size":10.5,fill:s.color},(s.values[i]??0));
+      // drag handle
+      const h=el("circle",{cx:x,cy:y,r:9,fill:"transparent",class:"handle"});
+      h.addEventListener("pointerdown",ev=>{ev.preventDefault();drag={si,i};h.setPointerCapture(ev.pointerId);});
+    }
+  });
+
+  // legend (top-right)
+  if(state.showLegend && state.series.length){
+    const lx=W-152, ly=64;
+    state.series.forEach((s,i)=>{
+      const yy=ly+i*22;
+      el("rect",{x:lx,y:yy-10,width:14,height:14,rx:3,fill:s.color});
+      el("text",{x:lx+20,y:yy+1,"font-size":13,fill:"#3a3f44"},s.name);
+    });
+  }
+}
+
+SVG.addEventListener("pointermove",ev=>{
+  if(!drag) return;
+  const n=state.axes.length;
+  const rect=SVG.getBoundingClientRect();
+  const px=(ev.clientX-rect.left)*(W/rect.width);
+  const py=(ev.clientY-rect.top)*(H/rect.height);
+  const a=angleOf(drag.i,n);
+  const proj=(px-CX)*Math.cos(a)+(py-CY)*Math.sin(a); // distance along axis
+  const r=Math.max(0,Math.min(R(),proj));
+  const mn=scaleMin(),mx=scaleMax();
+  let v=mn+(r/R())*(mx-mn);
+  v=Math.round(v* ((mx-mn)<10?10:1) )/((mx-mn)<10?10:1);
+  state.series[drag.si].values[drag.i]=v;
+  render(); syncSeriesValue(drag.si,drag.i,v);
+});
+window.addEventListener("pointerup",()=>{drag=null;});
+
+// ---------- sidebar: axes ----------
+function escapeHtml(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
+function buildAxes(){
+  const wrap=document.getElementById("axes"); wrap.innerHTML="";
+  state.axes.forEach((ax,i)=>{
+    const d=document.createElement("div"); d.className="axrow";
+    const inp=document.createElement("input"); inp.type="text"; inp.value=ax;
+    inp.oninput=()=>{state.axes[i]=inp.value;render();};
+    const up=document.createElement("button"); up.className="ord"; up.textContent="▲"; up.disabled=i===0;
+    up.onclick=()=>moveAxis(i,i-1);
+    const dn=document.createElement("button"); dn.className="ord"; dn.textContent="▼"; dn.disabled=i===state.axes.length-1;
+    dn.onclick=()=>moveAxis(i,i+1);
+    const del=document.createElement("button"); del.className="danger"; del.textContent="✕"; del.title="Remove axis";
+    del.onclick=()=>{state.axes.splice(i,1);state.series.forEach(s=>s.values.splice(i,1));buildAxes();buildSeries();render();};
+    d.appendChild(inp);d.appendChild(up);d.appendChild(dn);d.appendChild(del); wrap.appendChild(d);
+  });
+}
+function moveAxis(from,to){
+  if(to<0||to>=state.axes.length)return;
+  const a=state.axes.splice(from,1)[0]; state.axes.splice(to,0,a);
+  state.series.forEach(s=>{const v=s.values.splice(from,1)[0];s.values.splice(to,0,v);});
+  buildAxes();buildSeries();render();
+}
+document.getElementById("addAxis").onclick=()=>{
+  state.axes.push("Axis "+(state.axes.length+1));
+  state.series.forEach(s=>s.values.push(0));
+  buildAxes();buildSeries();render();
+};
+
+// ---------- sidebar: series ----------
+function buildSeries(){
+  const wrap=document.getElementById("series"); wrap.innerHTML="";
+  state.series.forEach((s,si)=>{
+    const d=document.createElement("div"); d.className="item";
+    const head=document.createElement("div"); head.className="ihead";
+    head.innerHTML=`<span class="swatch" style="background:${s.color}"><input type="color" value="${s.color}"></span>
+      <input class="iname" type="text" value="${escapeHtml(s.name)}">
+      <button class="ord up">▲</button><button class="ord dn">▼</button>
+      <button class="danger del">✕</button>`;
+    d.appendChild(head);
+    const vl=document.createElement("div"); vl.className="vlist";
+    state.axes.forEach((ax,i)=>{
+      const cell=document.createElement("div");
+      const sp=document.createElement("span"); sp.textContent=ax;
+      const inp=document.createElement("input"); inp.type="number"; inp.value=s.values[i]??0; inp.dataset.ai=i;
+      inp.oninput=()=>{s.values[i]=Number(inp.value);render();};
+      cell.appendChild(sp);cell.appendChild(inp);vl.appendChild(cell);
+    });
+    d.appendChild(vl);
+    wrap.appendChild(d);
+    head.querySelector("input[type=color]").oninput=e=>{s.color=e.target.value;head.querySelector(".swatch").style.background=e.target.value;render();};
+    head.querySelector(".iname").oninput=e=>{s.name=e.target.value;};
+    head.querySelector(".up").disabled=si===0;
+    head.querySelector(".dn").disabled=si===state.series.length-1;
+    head.querySelector(".up").onclick=()=>{if(si>0){[state.series[si-1],state.series[si]]=[state.series[si],state.series[si-1]];buildSeries();render();}};
+    head.querySelector(".dn").onclick=()=>{if(si<state.series.length-1){[state.series[si+1],state.series[si]]=[state.series[si],state.series[si+1]];buildSeries();render();}};
+    head.querySelector(".del").onclick=()=>{state.series.splice(si,1);buildSeries();render();};
+  });
+}
+function syncSeriesValue(si,ai,v){
+  const cards=document.getElementById("series").children;
+  if(!cards[si])return;
+  const inp=cards[si].querySelector(`.vlist input[data-ai="${ai}"]`);
+  if(inp) inp.value=v;
+}
+document.getElementById("addSeries").onclick=()=>{
+  state.series.push({name:"Series "+(state.series.length+1),color:nextColor(),values:state.axes.map(()=>0)});
+  buildSeries();render();
+};
+
+// ---------- bindings ----------
+function bind(id,key,num){const e=document.getElementById(id);e.addEventListener("input",()=>{state[key]=num?Number(e.value):e.value;render();});}
+bind("title","title");bind("subtitle","subtitle");
+bind("vmin","vmin",true);bind("vmax","vmax",true);bind("rings","rings",true);
+document.getElementById("autoMax").addEventListener("change",e=>{state.autoMax=e.target.checked;render();});
+document.getElementById("showDots").addEventListener("change",e=>{state.showDots=e.target.checked;render();});
+document.getElementById("showValues").addEventListener("change",e=>{state.showValues=e.target.checked;render();});
+document.getElementById("showLegend").addEventListener("change",e=>{state.showLegend=e.target.checked;render();});
+document.getElementById("fillOp").addEventListener("input",e=>{state.fillOp=e.target.value/100;render();});
+document.getElementById("size").addEventListener("input",e=>{state.size=Number(e.target.value);render();});
+
+// ---------- import ----------
+let imp=null;
+document.getElementById("file").addEventListener("change",ev=>{
+  const f=ev.target.files[0];if(!f)return;
+  const reader=new FileReader();
+  reader.onload=e=>{
+    const wb=XLSX.read(e.target.result,{type:"binary"});
+    const ws=wb.Sheets[wb.SheetNames[0]];
+    const rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:null});
+    if(!rows.length)return;
+    const headers=rows[0].map((h,i)=>h==null?("Col"+(i+1)):String(h));
+    const data=rows.slice(1);
+    const cols=headers.map((name,ci)=>{
+      let nums=0; const cats=new Set();
+      data.forEach(r=>{const v=r[ci]; if(v!==null&&v!=="" ){cats.add(String(v).trim()); if(!isNaN(Number(v)))nums++;}});
+      return {name,ci,nums,nCats:cats.size};
+    });
+    imp={headers,data,cols};
+    renderImpUI();
+  };
+  reader.readAsBinaryString(f);
+});
+function renderImpUI(){
+  const box=document.getElementById("impUI"); if(!imp)return;
+  const numCols=imp.cols.filter(c=>c.nums>=1);
+  const catCols=imp.cols.filter(c=>c.nCats>=2 && c.nCats<=Math.min(30,imp.data.length));
+  if(!numCols.length){box.innerHTML="<div class='filehint'>No numeric columns found.</div>";return;}
+  box.innerHTML=`
+    <label class="f">Axes (numeric columns)</label>
+    <div id="axSel">${numCols.map(c=>`<label class="check"><input type="checkbox" data-ci="${c.ci}" checked> ${escapeHtml(c.name)}</label>`).join("")}</div>
+    <label class="f">Make a series from…</label>
+    <select id="serFrom">
+      <option value="__rows__">Each row is a series</option>
+      ${catCols.map(c=>`<option value="${c.ci}">Group by: ${escapeHtml(c.name)} (mean)</option>`).join("")}
+    </select>
+    <label class="f" id="nameLblWrap" style="display:none">Series name column</label>
+    <select id="nameCol" style="display:none">
+      <option value="__index__">Row number</option>
+      ${imp.cols.map(c=>`<option value="${c.ci}">${escapeHtml(c.name)}</option>`).join("")}
+    </select>
+    <button id="buildRadar" class="primary" style="margin-top:8px">Build radar from data</button>`;
+  const serFrom=document.getElementById("serFrom");
+  serFrom.onchange=()=>{
+    const isRows=serFrom.value==="__rows__";
+    document.getElementById("nameLblWrap").style.display=isRows?"block":"none";
+    document.getElementById("nameCol").style.display=isRows?"block":"none";
+  };
+  serFrom.onchange();
+  document.getElementById("buildRadar").onclick=buildFromData;
+}
+function buildFromData(){
+  const axCis=[...document.querySelectorAll("#axSel input:checked")].map(x=>+x.dataset.ci);
+  if(axCis.length<3){alert("Pick at least 3 axes.");return;}
+  const nameOf=ci=>imp.cols.find(c=>c.ci===ci).name;
+  state.axes=axCis.map(nameOf);
+  const serFrom=document.getElementById("serFrom").value;
+  cidx=0;
+  const num=v=>(v!==null&&v!==""&&!isNaN(Number(v)))?Number(v):null;
+  if(serFrom==="__rows__"){
+    const nameSel=document.getElementById("nameCol").value;
+    state.series=imp.data.map((r,ri)=>{
+      const nm=nameSel==="__index__"?("Row "+(ri+1)):String(r[+nameSel]??("Row "+(ri+1)));
+      return {name:nm,color:nextColor(),values:axCis.map(ci=>num(r[ci])??0)};
+    }).filter(s=>s.values.some(v=>v!==0)).slice(0,12);
+    if(!state.series.length) state.series=[{name:"Row 1",color:nextColor(),values:axCis.map(()=>0)}];
+  } else {
+    const catCi=+serFrom;
+    const buckets=new Map();
+    imp.data.forEach(r=>{
+      const key=r[catCi]; if(key===null||key==="")return;
+      const k=String(key).trim();
+      if(!buckets.has(k)) buckets.set(k,axCis.map(()=>[]));
+      axCis.forEach((ci,ai)=>{const v=num(r[ci]); if(v!==null) buckets.get(k)[ai].push(v);});
+    });
+    state.series=[...buckets.entries()].map(([name,arrs])=>({
+      name, color:nextColor(),
+      values:arrs.map(a=>a.length?+(a.reduce((x,y)=>x+y,0)/a.length).toFixed(2):0)
+    }));
+  }
+  state.autoMax=true; document.getElementById("autoMax").checked=true;
+  buildAxes();buildSeries();render();
+}
+
+// ---------- export ----------
+function svgString(scale){
+  const clone=SVG.cloneNode(true);
+  clone.querySelectorAll(".handle").forEach(h=>h.remove());
+  clone.setAttribute("xmlns","http://www.w3.org/2000/svg");
+  if(scale){clone.setAttribute("width",W*scale);clone.setAttribute("height",H*scale);}
+  return new XMLSerializer().serializeToString(clone);
+}
+function dl(href,name){const a=document.createElement("a");a.href=href;a.download=name;a.click();}
+document.getElementById("dlSvg").onclick=()=>{dl(URL.createObjectURL(new Blob([svgString()],{type:"image/svg+xml"})),"radar-chart.svg");};
+document.getElementById("dlPng").onclick=()=>{
+  const scale=3;
+  const big=svgString(scale);
+  const img=new Image();
+  img.onload=()=>{
+    const cv=document.createElement("canvas");cv.width=W*scale;cv.height=H*scale;
+    const ctx=cv.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,cv.width,cv.height);
+    ctx.drawImage(img,0,0,W*scale,H*scale);
+    dl(cv.toDataURL("image/png"),"radar-chart.png");
+  };
+  img.src="data:image/svg+xml;base64,"+btoa(unescape(encodeURIComponent(big)));
+};
+
+// ---------- init ----------
+cidx=2; // two default series already use the first two palette colours
+buildAxes();buildSeries();render();
+</script>
+</body>
+</html>

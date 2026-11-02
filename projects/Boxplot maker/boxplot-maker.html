@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Boxplot Maker</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --bg:#f7f8fa; --panel:#ffffff; --ink:#2b2f33; --muted:#6b7280;
+    --line:#d8dde2; --accent:#2f9e9e; --accent2:#c0392b;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg);color:var(--ink);font-size:14px}
+  .app{display:flex;min-height:100vh}
+  /* Sidebar */
+  .sidebar{width:340px;min-width:340px;background:var(--panel);border-right:1px solid var(--line);
+    padding:18px;overflow-y:auto;height:100vh;position:sticky;top:0}
+  .sidebar h1{font-size:18px;margin:0 0 2px}
+  .sub{color:var(--muted);font-size:12px;margin:0 0 12px}
+  .nav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+  .navbtn{font-size:12px;text-decoration:none;padding:6px 10px;border:1px solid var(--line);
+    border-radius:7px;color:var(--ink);background:#fff;transition:.12s}
+  .navbtn:hover{background:#f0f2f4}
+  .navbtn.active{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  .section{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:14px;background:#fff}
+  .section h2{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:0 0 10px}
+  label.f{display:block;font-size:12px;color:var(--muted);margin:8px 0 3px}
+  input[type=text],input[type=number],select{width:100%;padding:7px 9px;border:1px solid var(--line);
+    border-radius:7px;font-size:13px;background:#fff;color:var(--ink)}
+  .row{display:flex;gap:8px}
+  .row>*{flex:1}
+  .check{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:13px;cursor:pointer}
+  .check input{width:16px;height:16px;cursor:pointer}
+  button{font-family:inherit;font-size:13px;border-radius:7px;border:1px solid var(--line);
+    background:#fff;color:var(--ink);padding:8px 12px;cursor:pointer;transition:.12s}
+  button:hover{background:#f0f2f4}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.primary:hover{filter:brightness(.95)}
+  button.danger{color:#c0392b;border-color:#e7c3bd}
+  button.danger:hover{background:#fbecea}
+  .btnrow{display:flex;gap:8px;flex-wrap:wrap}
+  /* Group cards */
+  .group{border:1px solid var(--line);border-radius:9px;padding:10px;margin-bottom:9px}
+  .group .ghead{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+  .group .swatch{width:18px;height:18px;border-radius:4px;border:1px solid #00000022;cursor:pointer;flex:0 0 auto;position:relative;overflow:hidden}
+  .group .swatch input{position:absolute;inset:-4px;width:140%;height:140%;border:0;padding:0;cursor:pointer;opacity:0}
+  .group .gname{flex:1}
+  .group .ord{flex:0 0 auto;padding:4px 7px;font-size:11px;line-height:1;color:#6b7280}
+  .group .ord:disabled{opacity:.3;cursor:default}
+  .group .stats{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+  .group .stats div{display:flex;flex-direction:column}
+  .group .stats span{font-size:10px;color:var(--muted)}
+  .group .stats input{padding:5px 6px;font-size:12px}
+  .tiny{font-size:11px;color:var(--muted);margin-top:6px;line-height:1.4}
+  /* Main */
+  .main{flex:1;display:flex;flex-direction:column;align-items:center;padding:24px;overflow:auto}
+  .canvas-wrap{background:#fff;border:1px solid var(--line);border-radius:12px;
+    box-shadow:0 1px 3px #0000000d;padding:8px}
+  svg{display:block;touch-action:none}
+  .hint{color:var(--muted);font-size:12px;margin:14px 0 0;max-width:560px;text-align:center}
+  .handle{cursor:ns-resize}
+  .handle:hover{filter:brightness(1.15)}
+  .editable{cursor:text}
+  .colorpick{width:38px;height:30px;padding:2px;border-radius:7px;border:1px solid var(--line);cursor:pointer;background:#fff}
+  details summary{cursor:pointer;font-size:12px;color:var(--accent);margin-top:6px}
+  #colmap{margin-top:8px}
+  .pill{display:inline-block;background:#eef6f6;color:#1f7a7a;border-radius:20px;padding:2px 9px;font-size:11px;margin:2px 3px 0 0}
+  .filehint{font-size:11px;color:var(--muted);margin-top:6px}
+  input[type=range]{width:100%}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <h1>Boxplot Maker</h1>
+    <p class="sub">Drag the parts of each box directly on the chart, or fine-tune the numbers below.</p>
+
+    <nav class="nav">
+      <a class="navbtn active" href="boxplot-maker.html">Boxplot</a>
+      <a class="navbtn" href="radar-maker.html">Radar chart</a>
+      <a class="navbtn" href="correlation-matrix-maker.html">Correlation matrix</a>
+      <a class="navbtn" href="line-graph-maker.html">Line graph</a>
+      <a class="navbtn" href="bar-chart-maker.html">Bar chart</a>
+      <a class="navbtn" href="dual-axis-maker.html">Dual Y-axis</a>
+    </nav>
+
+    <div class="section">
+      <h2>Labels</h2>
+      <label class="f">Chart title</label>
+      <input type="text" id="title" value="Age by fall location">
+      <label class="f">Subtitle (optional)</label>
+      <input type="text" id="subtitle" placeholder="e.g. Total per sample">
+      <div class="row">
+        <div><label class="f">Y-axis label</label><input type="text" id="ylabel" value="Age"></div>
+        <div><label class="f">X-axis label</label><input type="text" id="xlabel" value="Fall location"></div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Y-axis range</h2>
+      <label class="check"><input type="checkbox" id="autoY" checked> Auto range</label>
+      <div class="row">
+        <div><label class="f">Min</label><input type="number" id="ymin" value="0"></div>
+        <div><label class="f">Max</label><input type="number" id="ymax" value="100"></div>
+        <div><label class="f">Step</label><input type="number" id="ystep" value="20"></div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Style</h2>
+      <label class="check"><input type="checkbox" id="horizontal"> Horizontal boxplots</label>
+      <label class="check"><input type="checkbox" id="rstudio"> RStudio (ggplot) style</label>
+      <label class="check"><input type="checkbox" id="showMean" checked> Show mean line (dashed)</label>
+      <label class="check"><input type="checkbox" id="showPoints"> Show data points (dots)</label>
+      <label class="check"><input type="checkbox" id="showGrid" checked> Show gridlines</label>
+      <label class="check"><input type="checkbox" id="showWhiskerCaps" checked> Whisker end caps</label>
+      <label class="check"><input type="checkbox" id="rotateLabels"> Diagonal group labels</label>
+      <label class="check"><input type="checkbox" id="showSig" checked> Significance letters (a, b, ab…)</label>
+      <label class="check"><input type="checkbox" id="colorblind"> Colorblind-safe colors</label>
+      <label class="f">Box fill opacity</label>
+      <input type="range" id="fillOp" min="0" max="100" value="55">
+      <label class="f">Box width</label>
+      <input type="range" id="boxW" min="20" max="90" value="55">
+      <label class="f">Graph width</label>
+      <input type="range" id="gW" min="380" max="1100" value="720">
+      <label class="f">Graph height</label>
+      <input type="range" id="gH" min="320" max="820" value="480">
+    </div>
+
+    <div class="section">
+      <h2>Groups</h2>
+      <div id="groups"></div>
+      <div class="btnrow" style="margin-top:8px">
+        <button id="addGroup">+ Add group</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Import data</h2>
+      <input type="file" id="file" accept=".xlsx,.xls,.csv">
+      <div class="filehint">Upload Excel/CSV. Then either group a value column by a category (e.g. Egg Size by Species → one box per species), or make each numeric column its own box.</div>
+      <div id="colmap"></div>
+    </div>
+
+    <div class="section">
+      <h2>Export</h2>
+      <div class="btnrow">
+        <button id="dlPng" class="primary">Download PNG</button>
+        <button id="dlSvg">Download SVG</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+    <div class="canvas-wrap">
+      <svg id="chart" width="720" height="480" viewBox="0 0 720 480" xmlns="http://www.w3.org/2000/svg"></svg>
+    </div>
+    <p class="hint">Tip: hover a box and drag the <b>top whisker, Q3, median, Q1, or bottom whisker</b> up and down to shape it. Double-click a group name on the chart to rename it.</p>
+  </main>
+</div>
+
+<script>
+"use strict";
+
+const PAL = ["#2f9e9e","#c0392b","#3a8f6f","#5b8fb0","#b07cc6","#d99a3e","#7d8a99","#cf6a8b"];
+// parse **bold** / *italic* markup into runs
+function parseRich(str){
+  const runs=[]; let i=0,bold=false,italic=false,buf="";
+  const push=()=>{if(buf){runs.push({text:buf,bold,italic});buf="";}};
+  str=String(str);
+  while(i<str.length){
+    if(str.startsWith("**",i)){push();bold=!bold;i+=2;}
+    else if(str[i]==="*"){push();italic=!italic;i++;}
+    else{buf+=str[i++];}
+  }
+  push(); return runs.length?runs:[{text:"",bold:false,italic:false}];
+}
+// Okabe-Ito colorblind-safe palette
+const CB  = ["#0072B2","#D55E00","#009E73","#CC79A7","#E69F00","#56B4E9","#F0E442","#999999"];
+function activePalette(){ return state.colorblind ? CB : PAL; }
+let cidx = 0;
+
+const state = {
+  title:"Age by fall location",
+  xlabel:"Fall location",
+  ylabel:"Age",
+  autoY:true, ymin:0, ymax:100, ystep:20,
+  showMean:true, showPoints:false, showGrid:true, showCaps:true, rotateLabels:false, showSig:true, colorblind:false, rstudio:false, horizontal:false,
+  subtitle:"",
+  fillOp:0.55, boxW:55,
+  groups:[]
+};
+
+function mkGroup(name, stats){
+  const c = activePalette()[cidx % activePalette().length]; cidx++;
+  return Object.assign({
+    name, color:c,
+    min:10, q1:25, median:40, q3:60, max:85, mean:null,
+    sig:"",
+    points:[]
+  }, stats||{});
+}
+
+// seed with the four example groups
+state.groups = [
+  mkGroup("Aisle",          {min:8,  q1:31, median:43, q3:65, max:90, mean:47}),
+  mkGroup("Bathroom",       {min:16, q1:32, median:50, q3:66, max:87, mean:49}),
+  mkGroup("Recreation room",{min:11, q1:23, median:33, q3:47, max:77, mean:38}),
+  mkGroup("Hospital room",  {min:13, q1:16, median:51, q3:71, max:90, mean:50})
+];
+
+// ---------- geometry ----------
+const SVG = document.getElementById("chart");
+let W = 720, H = 480;
+const M = {top:54, right:30, bottom:70, left:64};
+let plotW = W - M.left - M.right;
+let plotH = H - M.top - M.bottom;
+
+// recompute bottom margin so rotated/long labels always fit; returns geometry
+function computeLayout(){
+  if(state.horizontal){
+    const maxChars=state.groups.reduce((m,g)=>Math.max(m,(g.name||"").length),0);
+    M.left=Math.max(74, Math.round(maxChars*6.6)+46); // room for both the labels and the rotated axis title
+    M.bottom=58;                                       // value axis + title below
+  } else {
+    M.left=64;
+    let bottom=70;
+    if(state.rotateLabels){
+      const maxChars=state.groups.reduce((m,g)=>Math.max(m,(g.name||"").length),0);
+      const rotatedH=Math.sin(35*Math.PI/180)*maxChars*6.6;
+      bottom=Math.max(70, Math.round(rotatedH)+48);
+    }
+    M.bottom=bottom;
+  }
+  plotW = W - M.left - M.right;
+  plotH = H - M.top - M.bottom;
+  SVG.setAttribute("width", W);
+  SVG.setAttribute("height", H);
+  SVG.setAttribute("viewBox", `0 0 ${W} ${H}`);
+}
+
+let frozenDom = null; // locked y-range while dragging so the scale can't run away
+function yDomain(){
+  if(frozenDom) return frozenDom;
+  if(!state.autoY){
+    return [Number(state.ymin), Number(state.ymax)];
+  }
+  let lo=Infinity, hi=-Infinity;
+  state.groups.forEach(g=>{
+    lo=Math.min(lo,g.min); hi=Math.max(hi,g.max);
+    g.points.forEach(p=>{lo=Math.min(lo,p);hi=Math.max(hi,p);});
+  });
+  if(!isFinite(lo)){lo=0;hi=100;}
+  const pad=(hi-lo)*0.08||5;
+  lo=Math.floor((lo-pad)); hi=Math.ceil((hi+pad));
+  return [lo,hi];
+}
+// value-axis mapping (vertical: along y; horizontal: along x)
+function vPx(v,dom){const f=(v-dom[0])/(dom[1]-dom[0]); return state.horizontal ? (M.left+f*plotW) : (M.top+plotH-f*plotH);}
+function vInv(px,dom){return state.horizontal ? dom[0]+((px-M.left)/plotW)*(dom[1]-dom[0]) : dom[0]+((M.top+plotH-px)/plotH)*(dom[1]-dom[0]);}
+
+// ---------- render ----------
+let drag = null;
+
+function render(){
+  computeLayout();
+  const dom = yDomain();
+  const n = state.groups.length;
+  const slot = plotW / Math.max(n,1);
+  const bw = slot * (state.boxW/100);
+  const centerOf = i => M.left + slot*i + slot/2; // left-anchored, even spacing
+  const ns = "http://www.w3.org/2000/svg";
+  while(SVG.firstChild) SVG.removeChild(SVG.firstChild);
+
+  function el(tag,attrs,txt){
+    const e=document.createElementNS(ns,tag);
+    for(const k in attrs) e.setAttribute(k,attrs[k]);
+    if(txt!=null) e.textContent=txt;
+    SVG.appendChild(e); return e;
+  }
+  function rtext(attrs,str){
+    const e=document.createElementNS(ns,"text");
+    for(const k in attrs) e.setAttribute(k,attrs[k]);
+    parseRich(str).forEach(r=>{const ts=document.createElementNS(ns,"tspan");ts.textContent=r.text;if(r.bold)ts.setAttribute("font-weight","700");if(r.italic)ts.setAttribute("font-style","italic");e.appendChild(ts);});
+    SVG.appendChild(e); return e;
+  }
+
+  const rs = state.rstudio;
+
+  // background
+  el("rect",{x:0,y:0,width:W,height:H,fill:"#ffffff"});
+
+  // title (+ optional subtitle) — RStudio style is left-aligned, otherwise centred
+  let t;
+  if(rs){
+    t=rtext({x:M.left,y:26,"text-anchor":"start","font-size":17,"font-weight":700,fill:"#2b2f33"},state.title);
+    if(state.subtitle){
+      const st=rtext({x:M.left,y:45,"text-anchor":"start","font-size":13,fill:"#3a3f44"},state.subtitle);
+      st.style.cursor="text"; st.onclick=()=>editLabel("subtitle","Subtitle");
+    }
+  } else {
+    t=rtext({x:W/2,y:state.subtitle?26:30,"text-anchor":"middle","font-size":18,"font-weight":600,fill:"#2b2f33"},state.title);
+    if(state.subtitle){
+      const st=rtext({x:W/2,y:45,"text-anchor":"middle","font-size":13,fill:"#6b7280"},state.subtitle);
+      st.style.cursor="text"; st.onclick=()=>editLabel("subtitle","Subtitle");
+    }
+  }
+  t.style.cursor="text"; t.onclick=()=>editLabel("title","Chart title");
+
+  const hz=state.horizontal;
+  // P(value, categoryCoord) -> [x,y]
+  const P=(v,c)=> hz ? [vPx(v,dom), c] : [c, vPx(v,dom)];
+  // line at constant value spanning category cA..cB
+  function vLine(val,cA,cB,attrs){const[x1,y1]=P(val,cA),[x2,y2]=P(val,cB);el("line",Object.assign({x1,y1,x2,y2},attrs));}
+  // line at constant category spanning value vA..vB
+  function cLine(vA,vB,c,attrs){const[x1,y1]=P(vA,c),[x2,y2]=P(vB,c);el("line",Object.assign({x1,y1,x2,y2},attrs));}
+
+  // value gridlines + ticks
+  const step = Number(state.ystep)>0 ? Number(state.ystep) : (dom[1]-dom[0])/5;
+  let start = Math.ceil(dom[0]/step)*step;
+  for(let v=start; v<=dom[1]+1e-9; v+=step){
+    const p=vPx(v,dom);
+    if(hz){
+      if(state.showGrid) el("line",{x1:p,y1:M.top,x2:p,y2:M.top+plotH,stroke:"#eceef1","stroke-width":1});
+      el("line",{x1:p,y1:M.top+plotH,x2:p,y2:M.top+plotH+5,stroke:"#b9c0c7","stroke-width":1});
+      el("text",{x:p,y:M.top+plotH+18,"text-anchor":"middle","font-size":12,fill:"#6b7280"},Math.round(v));
+    } else {
+      if(state.showGrid) el("line",{x1:M.left,y1:p,x2:M.left+plotW,y2:p,stroke:"#eceef1","stroke-width":1});
+      el("line",{x1:M.left-5,y1:p,x2:M.left,y2:p,stroke:"#b9c0c7","stroke-width":1});
+      el("text",{x:M.left-9,y:p+4,"text-anchor":"end","font-size":12,fill:"#6b7280"},Math.round(v));
+    }
+  }
+  // L-frame axes
+  el("line",{x1:M.left,y1:M.top,x2:M.left,y2:M.top+plotH,stroke:"#c3c9cf","stroke-width":1.2});
+  el("line",{x1:M.left,y1:M.top+plotH,x2:M.left+plotW,y2:M.top+plotH,stroke:"#c3c9cf","stroke-width":1.2});
+  if(rs) el("rect",{x:M.left,y:M.top,width:plotW,height:plotH,fill:"none",stroke:"#c3c9cf","stroke-width":1});
+
+  // axis titles (ylabel = value axis, xlabel = group axis)
+  let valTitle,catTitle;
+  if(hz){
+    valTitle=rtext({x:M.left+plotW/2,y:H-12,"text-anchor":"middle","font-size":13,fill:"#6b7280"},state.ylabel);
+    catTitle=rtext({x:16,y:M.top+plotH/2,"text-anchor":"middle","font-size":13,fill:"#6b7280",transform:`rotate(-90 16 ${M.top+plotH/2})`},state.xlabel);
+  } else {
+    valTitle=rtext({x:18,y:M.top+plotH/2,"text-anchor":"middle","font-size":13,fill:"#6b7280",transform:`rotate(-90 18 ${M.top+plotH/2})`},state.ylabel);
+    catTitle=rtext({x:M.left+plotW/2,y:H-14,"text-anchor":"middle","font-size":13,fill:"#6b7280"},state.xlabel);
+  }
+  valTitle.style.cursor="text"; valTitle.onclick=()=>editLabel("ylabel","Value-axis label");
+  catTitle.style.cursor="text"; catTitle.onclick=()=>editLabel("xlabel","Group-axis label");
+
+  const catLen=hz?plotH:plotW;
+  const slotc=catLen/Math.max(n,1);
+  const catBase=hz?M.top:M.left;
+  const centerC=i=>catBase+slotc*i+slotc/2;
+  const bwc=slotc*(state.boxW/100);
+
+  // boxes
+  state.groups.forEach((g,i)=>{
+    const cc=centerC(i);                 // group centre along category axis
+    const pts=state.showPoints && g.points.length;
+    const halfSide=pts && !rs;
+    const c0=halfSide?cc-bwc:cc-bwc/2;
+    const c1=halfSide?cc:cc+bwc/2;
+    const col=rs?"#222222":g.color;
+    const boxFill=rs?"#d9d9d9":g.color;
+    const boxOp=rs?1:state.fillOp;
+
+    // whiskers
+    cLine(g.max,g.q3,cc,{stroke:col,"stroke-width":1.6});
+    cLine(g.q1,g.min,cc,{stroke:col,"stroke-width":1.6});
+    if(state.showCaps){
+      vLine(g.max,cc-bwc*0.28,cc+bwc*0.28,{stroke:col,"stroke-width":1.6});
+      vLine(g.min,cc-bwc*0.28,cc+bwc*0.28,{stroke:col,"stroke-width":1.6});
+    }
+    // box rect spanning q1..q3 (value) and c0..c1 (category)
+    {const a=vPx(g.q3,dom),b=vPx(g.q1,dom);
+     const r=hz?{x:Math.min(a,b),y:Math.min(c0,c1),width:Math.abs(b-a),height:Math.abs(c1-c0)}
+               :{x:Math.min(c0,c1),y:Math.min(a,b),width:Math.abs(c1-c0),height:Math.abs(b-a)};
+     el("rect",Object.assign(r,{fill:boxFill,"fill-opacity":boxOp,stroke:col,"stroke-width":1.6}));}
+    // median
+    vLine(g.median,c0,c1,{stroke:col,"stroke-width":2.4});
+    // mean (dashed)
+    if(state.showMean && g.mean!=null) vLine(g.mean,c0,c1,{stroke:"#2b2f33","stroke-width":1.4,"stroke-dasharray":"5 4"});
+    // points
+    if(pts){
+      if(rs){
+        const bandW=bwc*0.7;
+        g.points.forEach((p,k)=>{const jc=cc-bandW/2+mulberry(i*97+k)*bandW;const[x,y]=P(p,jc);el("circle",{cx:x,cy:y,r:2.7,fill:"#3a3a3a","fill-opacity":0.85});});
+      } else {
+        const bandStart=cc+4, bandW=bwc*0.8;
+        g.points.forEach((p,k)=>{const jc=bandStart+mulberry(i*97+k)*bandW;const[x,y]=P(p,jc);el("circle",{cx:x,cy:y,r:2.6,fill:col,"fill-opacity":0.8,stroke:col,"stroke-width":0.4});});
+      }
+    }
+
+    // drag handles
+    ["max","q3","median","q1","min"].forEach(key=>addHandle(el,i,key,cc,vPx(g[key],dom),bwc));
+    if(state.showMean && g.mean!=null) addHandle(el,i,"mean",cc,vPx(g.mean,dom),bwc);
+
+    // significance letter beyond the max whisker (and points)
+    if(state.showSig && g.sig && g.sig.trim()!==""){
+      let topVal=g.max;
+      if(pts) topVal=Math.max(topVal, ...g.points);
+      const tp=vPx(topVal,dom);
+      const sigAttr=rs?{"font-weight":700}:{"font-style":"italic"};
+      const at=hz?{x:tp+9,y:cc+4,"text-anchor":"start"}:{x:cc,y:tp-9,"text-anchor":"middle"};
+      el("text",Object.assign({"font-size":13,fill:"#2b2f33"},at,sigAttr),g.sig.trim());
+    }
+
+    // category tick mark + group name
+    let gt;
+    if(hz){
+      el("line",{x1:M.left,y1:cc,x2:M.left-6,y2:cc,stroke:"#2b2f33","stroke-width":1.4});
+      gt=el("text",{x:M.left-10,y:cc+4,"text-anchor":"end","font-size":12,fill:"#3a3f44"},g.name);
+    } else {
+      el("line",{x1:cc,y1:M.top+plotH,x2:cc,y2:M.top+plotH+6,stroke:"#2b2f33","stroke-width":1.4});
+      if(state.rotateLabels){
+        const gy=M.top+plotH+14;
+        gt=el("text",{x:cc,y:gy,"text-anchor":"end","font-size":11,fill:"#3a3f44",transform:`rotate(-35 ${cc} ${gy})`},g.name);
+      } else {
+        gt=el("text",{x:cc,y:M.top+plotH+22,"text-anchor":"middle","font-size":12,fill:"#3a3f44"},g.name);
+      }
+    }
+    gt.style.cursor="text";
+    gt.ondblclick=()=>{const v=prompt("Group name:",g.name); if(v!=null){g.name=v;render();syncSidebar();}};
+    gt.onclick=()=>{const v=prompt("Group name:",g.name); if(v!=null){g.name=v;render();syncSidebar();}};
+  });
+}
+
+function addHandle(el,gi,key,cc,vpix,thick){
+  const a=state.horizontal ? {x:vpix-6,y:cc-thick/2-6,width:12,height:thick+12}
+                           : {x:cc-thick/2-6,y:vpix-6,width:thick+12,height:12};
+  const r=el("rect",Object.assign({fill:"transparent",class:"handle"},a));
+  r.style.cursor=state.horizontal?"ew-resize":"ns-resize";
+  r.addEventListener("pointerdown",ev=>{
+    ev.preventDefault();
+    frozenDom = yDomain();      // lock the scale for the whole drag
+    drag={gi,key};
+    r.setPointerCapture(ev.pointerId);
+  });
+}
+
+// simple deterministic pseudo-random for stable jitter
+function mulberry(a){ a=a*1.13|0; let t=(a+0x6D2B79F5)>>>0;
+  t=Math.imul(t^t>>>15,t|1); t^=t+Math.imul(t^t>>>7,t|61); return ((t^t>>>14)>>>0)/4294967296; }
+
+SVG.addEventListener("pointermove",ev=>{
+  if(!drag) return;
+  const dom=yDomain();
+  const rect=SVG.getBoundingClientRect();
+  const px=state.horizontal ? (ev.clientX-rect.left)*(W/rect.width) : (ev.clientY-rect.top)*(H/rect.height);
+  let v=vInv(px,dom);
+  const g=state.groups[drag.gi];
+  // constrain ordering
+  const eps=0.0001;
+  if(drag.key==="max")    v=Math.max(v,g.q3+eps);
+  if(drag.key==="q3")     v=Math.min(Math.max(v,g.median+eps),g.max-eps);
+  if(drag.key==="median") v=Math.min(Math.max(v,g.q1+eps),g.q3-eps);
+  if(drag.key==="q1")     v=Math.min(Math.max(v,g.min+eps),g.median-eps);
+  if(drag.key==="min")    v=Math.min(v,g.q1-eps);
+  if(drag.key==="mean")   v=Math.min(Math.max(v,g.min),g.max);
+  g[drag.key]=Math.round(v*10)/10;
+  render(); syncSidebarValues();
+});
+window.addEventListener("pointerup",()=>{ if(drag){ drag=null; frozenDom=null; render(); } });
+
+function editLabel(key,label){
+  const v=prompt(label+"  (use **bold** or *italic* for emphasis):",state[key]);
+  if(v!=null){state[key]=v; render(); const e=document.getElementById(key); if(e) e.value=v;}
+}
+
+// ---------- sidebar build ----------
+function buildGroupCards(){
+  const wrap=document.getElementById("groups");
+  wrap.innerHTML="";
+  state.groups.forEach((g,i)=>{
+    const d=document.createElement("div"); d.className="group";
+    d.innerHTML=`
+      <div class="ghead">
+        <span class="swatch" style="background:${g.color}"><input type="color" value="${g.color}" data-i="${i}" data-k="color"></span>
+        <input class="gname" type="text" value="${escapeHtml(g.name)}" data-i="${i}" data-k="name">
+        <button class="ord" data-up="${i}" title="Move up" ${i===0?"disabled":""}>▲</button>
+        <button class="ord" data-down="${i}" title="Move down" ${i===state.groups.length-1?"disabled":""}>▼</button>
+        <button class="danger" data-del="${i}" title="Remove">✕</button>
+      </div>
+      <div class="stats">
+        ${["max","q3","median","q1","min"].map(k=>`
+          <div><span>${labelFor(k)}</span><input type="number" value="${g[k]}" data-i="${i}" data-k="${k}"></div>`).join("")}
+        <div><span>mean (dashed)</span><input type="number" value="${g.mean==null?"":g.mean}" data-i="${i}" data-k="mean" placeholder="–"></div>
+        <div><span>sig. letter</span><input type="text" value="${escapeHtml(g.sig||"")}" data-i="${i}" data-k="sig" placeholder="a, ab…"></div>
+      </div>`;
+    wrap.appendChild(d);
+  });
+  wrap.querySelectorAll("input").forEach(inp=>{
+    inp.addEventListener("input",e=>{
+      const i=+e.target.dataset.i, k=e.target.dataset.k;
+      if(k==="name"||k==="color"||k==="sig"){
+        state.groups[i][k]=e.target.value;
+        if(k==="color") e.target.closest(".swatch").style.background=e.target.value;
+      } else if(k==="mean"){
+        state.groups[i].mean = e.target.value===""?null:Number(e.target.value);
+      } else {
+        state.groups[i][k]=Number(e.target.value);
+      }
+      render();
+    });
+  });
+  wrap.querySelectorAll("[data-del]").forEach(b=>{
+    b.onclick=()=>{ state.groups.splice(+b.dataset.del,1); buildGroupCards(); render(); };
+  });
+  function move(from,to){
+    if(to<0||to>=state.groups.length) return;
+    const g=state.groups.splice(from,1)[0];
+    state.groups.splice(to,0,g);
+    buildGroupCards(); render();
+  }
+  wrap.querySelectorAll("[data-up]").forEach(b=>{ b.onclick=()=>move(+b.dataset.up,+b.dataset.up-1); });
+  wrap.querySelectorAll("[data-down]").forEach(b=>{ b.onclick=()=>move(+b.dataset.down,+b.dataset.down+1); });
+}
+function labelFor(k){return {max:"max (whisker)",q3:"Q3 (box top)",median:"median",q1:"Q1 (box bottom)",min:"min (whisker)"}[k];}
+function escapeHtml(s){return s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
+
+function syncSidebar(){ buildGroupCards(); }
+function syncSidebarValues(){
+  // update number fields live during drag without rebuilding (keeps focus)
+  const wrap=document.getElementById("groups");
+  wrap.querySelectorAll("input[data-k]").forEach(inp=>{
+    const i=+inp.dataset.i,k=inp.dataset.k;
+    if(["max","q3","median","q1","min","mean"].includes(k)) inp.value=state.groups[i][k]==null?"":state.groups[i][k];
+  });
+}
+
+// ---------- bindings ----------
+function bind(id,key,isNum){
+  const e=document.getElementById(id);
+  e.addEventListener("input",()=>{ state[key]= isNum?Number(e.value):e.value; render(); });
+}
+bind("title","title"); bind("ylabel","ylabel"); bind("xlabel","xlabel"); bind("subtitle","subtitle");
+bind("ymin","ymin",true); bind("ymax","ymax",true); bind("ystep","ystep",true);
+
+document.getElementById("autoY").addEventListener("change",e=>{state.autoY=e.target.checked;render();});
+document.getElementById("showMean").addEventListener("change",e=>{state.showMean=e.target.checked;render();});
+document.getElementById("showPoints").addEventListener("change",e=>{state.showPoints=e.target.checked;render();});
+document.getElementById("showGrid").addEventListener("change",e=>{state.showGrid=e.target.checked;render();});
+document.getElementById("showWhiskerCaps").addEventListener("change",e=>{state.showCaps=e.target.checked;render();});
+document.getElementById("rotateLabels").addEventListener("change",e=>{state.rotateLabels=e.target.checked;render();});
+document.getElementById("showSig").addEventListener("change",e=>{state.showSig=e.target.checked;render();});
+document.getElementById("rstudio").addEventListener("change",e=>{state.rstudio=e.target.checked;render();});
+document.getElementById("horizontal").addEventListener("change",e=>{state.horizontal=e.target.checked;render();});
+document.getElementById("colorblind").addEventListener("change",e=>{
+  state.colorblind=e.target.checked;
+  const pal=activePalette();
+  state.groups.forEach((g,i)=>g.color=pal[i%pal.length]); // recolor all groups in order
+  buildGroupCards(); render();
+});
+document.getElementById("fillOp").addEventListener("input",e=>{state.fillOp=e.target.value/100;render();});
+document.getElementById("boxW").addEventListener("input",e=>{state.boxW=Number(e.target.value);render();});
+document.getElementById("gW").addEventListener("input",e=>{W=Number(e.target.value);render();});
+document.getElementById("gH").addEventListener("input",e=>{H=Number(e.target.value);render();});
+
+document.getElementById("addGroup").onclick=()=>{
+  state.groups.push(mkGroup("Group "+(state.groups.length+1)));
+  buildGroupCards(); render();
+};
+
+// ---------- file import ----------
+function quantile(sorted,q){
+  const pos=(sorted.length-1)*q, base=Math.floor(pos), rest=pos-base;
+  return sorted[base+1]!==undefined ? sorted[base]+rest*(sorted[base+1]-sorted[base]) : sorted[base];
+}
+function statsFrom(nums){
+  const s=nums.slice().sort((a,b)=>a-b);
+  const r=v=>Math.round(v*10)/10;
+  return {
+    min:r(s[0]), q1:r(quantile(s,.25)), median:r(quantile(s,.5)),
+    q3:r(quantile(s,.75)), max:r(s[s.length-1]),
+    mean:r(nums.reduce((a,b)=>a+b,0)/nums.length), points:nums.slice()
+  };
+}
+let importedData=null; // {headers:[], rows:[[...]], cols:[{name,ci,nums,numCount,cats}]}
+document.getElementById("file").addEventListener("change",ev=>{
+  const f=ev.target.files[0]; if(!f) return;
+  const reader=new FileReader();
+  reader.onload=e=>{
+    const wb=XLSX.read(e.target.result,{type:"binary"});
+    const ws=wb.Sheets[wb.SheetNames[0]];
+    const rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:null});
+    if(!rows.length) return;
+    const headers=rows[0].map((h,i)=>h==null?("Col"+(i+1)):String(h));
+    const data=rows.slice(1);
+    const cols=headers.map((name,ci)=>{
+      const nums=[]; const catSet=new Set();
+      data.forEach(r=>{
+        const v=r[ci];
+        if(v===null||v===undefined||v==="") return;
+        if(!isNaN(Number(v))) nums.push(Number(v));
+        catSet.add(String(v).trim());
+      });
+      return {name,ci,nums,numCount:nums.length,nCats:catSet.size};
+    });
+    importedData={headers,data,cols};
+    renderColMap();
+  };
+  reader.readAsBinaryString(f);
+});
+
+function renderColMap(){
+  const box=document.getElementById("colmap");
+  if(!importedData){box.innerHTML="";return;}
+  const cols=importedData.cols;
+  const numericCols=cols.filter(c=>c.numCount>=2);
+  if(!numericCols.length){box.innerHTML="<div class='filehint'>No numeric columns found.</div>";return;}
+  // category candidates: columns with a small number of distinct values (good grouping vars)
+  const catCols=cols.filter(c=>c.nCats>=2 && c.nCats<=Math.min(30,importedData.data.length));
+
+  box.innerHTML=`
+    <div class="filehint" style="margin-top:4px">How should boxes be made?</div>
+    <label class="check"><input type="radio" name="impMode" value="group" ${catCols.length?"checked":""} ${catCols.length?"":"disabled"}> Group by a category column</label>
+    <label class="check"><input type="radio" name="impMode" value="cols" ${catCols.length?"":"checked"}> Each numeric column is its own box</label>
+    <div id="groupOpts"></div>
+    <div id="colOpts"></div>
+    <button id="applyImport" class="primary" style="margin-top:8px">Build boxes</button>`;
+
+  function refresh(){
+    const mode=box.querySelector("input[name=impMode]:checked").value;
+    const go=document.getElementById("groupOpts"), co=document.getElementById("colOpts");
+    if(mode==="group"){
+      go.innerHTML=`
+        <label class="f">Group by (categories → boxes)</label>
+        <select id="catSel">${catCols.map(c=>`<option value="${c.ci}">${escapeHtml(c.name)} — ${c.nCats} groups</option>`).join("")}</select>
+        <label class="f">Values (numeric)</label>
+        <select id="valSel">${numericCols.map(c=>`<option value="${c.ci}">${escapeHtml(c.name)}</option>`).join("")}</select>`;
+      co.innerHTML="";
+    } else {
+      co.innerHTML=`<div class="filehint">Select numeric columns:</div>`+
+        numericCols.map(c=>`<label class="check"><input type="checkbox" data-col="${c.ci}" checked> ${escapeHtml(c.name)} <span class="pill">${c.numCount} values</span></label>`).join("");
+      go.innerHTML="";
+    }
+  }
+  box.querySelectorAll("input[name=impMode]").forEach(r=>r.addEventListener("change",refresh));
+  refresh();
+
+  document.getElementById("applyImport").onclick=()=>{
+    const mode=box.querySelector("input[name=impMode]:checked").value;
+    cidx=0;
+    if(mode==="group"){
+      const catCi=+document.getElementById("catSel").value;
+      const valCi=+document.getElementById("valSel").value;
+      const buckets=new Map();
+      importedData.data.forEach(r=>{
+        const cat=r[catCi]; const val=r[valCi];
+        if(cat===null||cat===undefined||cat===""||val===null||val===""||isNaN(Number(val))) return;
+        const key=String(cat).trim();
+        if(!buckets.has(key)) buckets.set(key,[]);
+        buckets.get(key).push(Number(val));
+      });
+      const groups=[...buckets.entries()].filter(([k,v])=>v.length>=1);
+      if(!groups.length){alert("No matching data found for that combination.");return;}
+      state.groups=groups.map(([name,nums])=>mkGroup(name, nums.length>=2?statsFrom(nums):singleVal(nums[0])));
+    } else {
+      const picks=[...box.querySelectorAll("#colOpts input[data-col]:checked")].map(x=>+x.dataset.col);
+      if(!picks.length){alert("Pick at least one column.");return;}
+      state.groups=picks.map(ci=>{
+        const col=importedData.cols.find(c=>c.ci===ci);
+        return mkGroup(col.name, statsFrom(col.nums));
+      });
+    }
+    document.getElementById("showPoints").checked=state.showPoints=document.getElementById("showPoints").checked;
+    buildGroupCards(); render();
+  };
+}
+function singleVal(v){const r=Math.round(v*10)/10;return {min:r,q1:r,median:r,q3:r,max:r,mean:r,points:[v]};}
+
+// ---------- export ----------
+function svgString(){
+  const clone=SVG.cloneNode(true);
+  clone.querySelectorAll(".handle").forEach(h=>h.remove());
+  clone.setAttribute("xmlns","http://www.w3.org/2000/svg");
+  return new XMLSerializer().serializeToString(clone);
+}
+document.getElementById("dlSvg").onclick=()=>{
+  const blob=new Blob([svgString()],{type:"image/svg+xml"});
+  dl(URL.createObjectURL(blob),"boxplot.svg");
+};
+document.getElementById("dlPng").onclick=()=>{
+  const scale=2;
+  const img=new Image();
+  const svg64=btoa(unescape(encodeURIComponent(svgString())));
+  img.onload=()=>{
+    const c=document.createElement("canvas"); c.width=W*scale; c.height=H*scale;
+    const ctx=c.getContext("2d"); ctx.fillStyle="#fff"; ctx.fillRect(0,0,c.width,c.height);
+    ctx.drawImage(img,0,0,c.width,c.height);
+    dl(c.toDataURL("image/png"),"boxplot.png");
+  };
+  img.src="data:image/svg+xml;base64,"+svg64;
+};
+function dl(href,name){const a=document.createElement("a");a.href=href;a.download=name;a.click();}
+
+// ---------- init ----------
+buildGroupCards();
+render();
+</script>
+</body>
+</html>
